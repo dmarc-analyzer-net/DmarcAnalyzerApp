@@ -56,16 +56,16 @@
       },
       "AWSSDK.RDS": {
         "type": "Transitive",
-        "resolved": "4.1.1.1",
-        "contentHash": "nQtUQBGWbKDIrgGF6P3WIt1rFuTH3AnVhff6F78C/5bg+ZD5gUNbZfx+qC56MQMGu9fqpZqUxtjdTEtglmxaAw==",
+        "resolved": "4.1.2",
+        "contentHash": "H7XzJRc2LxaYE62ROqjnN1VesMtnHtb0ZBDOyvj8UqzsM3pi7Dm181JYkCScezMcRbYwH26Pkc5LFK+G4pka9Q==",
         "dependencies": {
           "AWSSDK.Core": "[4.1.1.2, 5.0.0)"
         }
       },
       "AWSSDK.S3": {
         "type": "Transitive",
-        "resolved": "4.1.2",
-        "contentHash": "vGRpeXIxK7uRRHzVIrp2dYDri4wwlerUutG8TG7jHMolb3hX6Zu6VVDZpmwB8AlTIZ9BKLIV+V4Oi4xEsamZsQ==",
+        "resolved": "4.1.2.1",
+        "contentHash": "5NYXkjBc8uQz5RFtpubw6NcjFahIiVTIq4rucZv6y8q9QSaO33PWsJHnkxrtmXRCXft0Fke1gnv6gvMP5wR1nw==",
         "dependencies": {
           "AWSSDK.Core": "[4.1.1.1, 5.0.0)"
         }
@@ -535,8 +535,8 @@
       },
       "SharpCompress": {
         "type": "Transitive",
-        "resolved": "0.50.10",
-        "contentHash": "A+qqCaZZKaZajmQG0stkwWKi/VaMrQICf2HitEFJDFtkYnHlIzzrrZ4aRvoY9aqjLN6Abx5xEn43q56I8pHTBQ=="
+        "resolved": "0.50.12",
+        "contentHash": "mWQN8nU4VTF0LMJSQsKLpMScgWzVuF9OE17r9y/kiXb6ssW2JIgWaCjWeNmD1Jt6N5u6Hs1aksJoRdLbb7jTcw=="
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
@@ -605,8 +605,8 @@
       "dmarcanalyzer.api": {
         "type": "Project",
         "dependencies": {
-          "AWSSDK.RDS": "[4.1.1.1, )",
-          "AWSSDK.S3": "[4.1.2, )",
+          "AWSSDK.RDS": "[4.1.2, )",
+          "AWSSDK.S3": "[4.1.2.1, )",
           "AWSSDK.SecurityToken": "[4.1.1.1, )",
           "Carter": "[10.0.0, )",
           "DmarcRua": "[2.1.1, )",
@@ -623,7 +623,7 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.21.0, )",
-          "SharpCompress": "[0.50.10, )",
+          "SharpCompress": "[0.50.12, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )"
         }
       }
