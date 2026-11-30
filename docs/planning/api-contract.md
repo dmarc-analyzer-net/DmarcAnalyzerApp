@@ -82,6 +82,7 @@ cross-tenant ids return **404**, never 403.
 | GET | `/analytics/domains/{domainId}/source-detail` | One source: evaluated DKIM×SPF combos, raw auth results, identifiers, reporters, trend. Requires `ip` (400 if missing) |
 | GET | `/analytics/domains/{domainId}/enforcement` | Guided next policy step, rationale, `readyToAdvance`, blocking sources |
 | GET | `/analytics/domains/{domainId}/records` | Live DNS DMARC/SPF records parsed tag-by-tag, compared against the observed `policy_published` |
+| POST | `/analytics/domains/{domainId}/records/recheck` | **staff** — the same inspection with every lookup sent to DNS now rather than the cache; stores the fresh DMARC policy on the domain |
 | GET | `/analytics/domains/{domainId}/mta-sts` | The domain's persisted MTA-STS state (record, policy file, MX coverage) — database only, no live lookups |
 | POST | `/analytics/domains/{domainId}/mta-sts/recheck` | **staff** — runs the MTA-STS check live (DNS + HTTPS) and persists it; returns the updated state |
 | GET | `/analytics/domains/{domainId}/tls-rpt` | TLS-RPT summary: sessions, success rate, failures by category/result-type/receiving MX, plus `record` — the live `_smtp._tls` TXT lookup (`found`/`missing`/`lookup_failed`/`invalid`, RFC 8460 §3), without which zero sessions is unreadable. Windows anchor to the newest **TLS** data the caller can see. Touches DNS, so unlike `mta-sts` it is not a pure database read |
@@ -551,6 +552,11 @@ Live DNS inspection. `dmarc` and `spf` each carry a `status` of `found`,
 missing record), the raw record, parsed tags, and an `issues[]` list. When
 report data exists, `observed` plus a field-by-field `comparison[]` shows where
 DNS and the reported policy disagree.
+
+Lookups are cached for five minutes. `POST .../records/recheck` (staff only)
+returns the same body with every lookup sent to DNS now — the domain's own
+nameservers first, then the configured resolver — and writes the fresh DMARC
+policy to the domain row the list views read.
 
 Each `comparison[]` entry carries a `status` of `match`, `differs`, `inherited`,
 or `not_reported`, plus an optional `note`. **Only `differs` is a finding.**

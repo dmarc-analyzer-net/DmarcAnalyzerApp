@@ -95,6 +95,18 @@ public sealed class AnalyticsModule : ICarterModule
             return inspection is null ? Results.NotFound() : Results.Ok(inspection);
         }).AllowClientViewer();
 
+        // Same reasoning as the MTA-STS recheck below: it sends fresh DNS queries
+        // past every cache and can rewrite the domain's stored policy, so it is a
+        // POST and staff-only.
+        app.MapPost("/api/v1/analytics/domains/{domainId:guid}/records/recheck", async (
+            Guid domainId,
+            IRecordInspectionService service,
+            CancellationToken ct) =>
+        {
+            var inspection = await service.RecheckAsync(domainId, ct);
+            return inspection is null ? Results.NotFound() : Results.Ok(inspection);
+        }).RequireAgencyStaff();
+
         app.MapGet("/api/v1/analytics/domains/{domainId:guid}/mta-sts", async (
             Guid domainId,
             IMtaStsInspectionService service,

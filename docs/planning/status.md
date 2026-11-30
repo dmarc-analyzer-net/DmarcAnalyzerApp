@@ -325,10 +325,11 @@ Current implementation snapshot for `DmarcAnalyzerApp`.
   - optional `clientId` filter, applied before the top-N ranking so one client's worst offenders can't be pushed out of view by another client's larger volume
 
 - Record inspection (published vs observed):
-  - `IDnsTxtResolver` (DnsClient against the host's configured resolver — no third-party DoH) with short-lived caching
+  - `IDnsTxtResolver` (DnsClient against the host's configured resolver, or the ones in `Dns__Servers` — for split-horizon DNS, where the host's resolver answers from an internal copy of the zone) with short-lived caching; TXT, MX and nameserver discovery share one `IDnsClientProvider`, so every lookup on a page asks the same resolver
   - `GET /api/v1/analytics/domains/{id}/records` — live `_dmarc`/SPF TXT records parsed tag-by-tag (multiple-record permerror, missing rua, +all, 10-lookup count) and compared field-by-field against the latest `policy_published` reporters observed
   - tag-value syntax faults are reported as well as tag values, because they fail silently and totally: a known tag published in the wrong case (`RUA=` is not `rua=`, so no reports are sent), a tag name appearing twice (invalidates the whole record), a `v=` that is not exactly `DMARC1`, and a segment that is not `name=value`. RFC 9989 §4.7 takes its syntax from RFC 6376 §3.2, which is case-sensitive and forbids duplicates; the parser itself stays lenient so the card still has something to show
   - Domain Detail "Record inspection" card, fetched separately so slow DNS never blocks the analytics render
+  - `POST .../records/recheck` (staff) and a Recheck button on the card: every lookup — own record, each ancestor walked, SPF, external report destinations — skips the five-minute cache and asks the domain's nameservers first; the fresh policy is written to the domain row so the list agrees with the card (#258)
 
 - MTA-STS monitoring (RFC 8461):
   - a worker pass (`MtaSts:*`) checks every active domain: the `_mta-sts` TXT

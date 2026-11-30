@@ -261,8 +261,30 @@ public sealed class RecordInspectionTests
 
     private sealed class FakeDns(Dictionary<string, IReadOnlyList<string>?> answers) : IDnsTxtResolver
     {
+        /// <summary>Every name queried, with whether that query asked to bypass the cache.</summary>
+        public List<(string Name, bool Bypass)> Queries { get; } = [];
+
         public Task<IReadOnlyList<string>?> ResolveAsync(string name, CancellationToken ct, bool bypassCache = false)
-            => Task.FromResult(answers.GetValueOrDefault(name));
+        {
+            lock (Queries)
+            {
+                Queries.Add((name, bypassCache));
+            }
+
+            return Task.FromResult(answers.GetValueOrDefault(name));
+        }
+    }
+
+    /// <summary>For the inspection tests, which must never write — a write there would be a bug.</summary>
+    private static readonly IDnsPolicyCache NoWriteBack = new ThrowingPolicyCache();
+
+    private sealed class ThrowingPolicyCache : IDnsPolicyCache
+    {
+        public Task<DnsPolicyRefreshResult> RefreshAllAsync(CancellationToken ct)
+            => throw new InvalidOperationException("Inspection must not refresh the policy cache.");
+
+        public Task WriteBackAsync(Guid domainId, EffectiveDmarcPolicy effective, CancellationToken ct)
+            => throw new InvalidOperationException("Inspection must not write the policy cache.");
     }
 
     private static DmarcAnalyzerDbContext NewDb()
@@ -323,7 +345,7 @@ public sealed class RecordInspectionTests
             ["acme.example"] = ["v=spf1 include:_spf.google.com -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         Assert.NotNull(dto);
@@ -359,7 +381,7 @@ public sealed class RecordInspectionTests
             ["acme.example"] = ["v=spf1 -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var sp = dto!.Comparison.Single(c => c.Field == "sp");
@@ -381,7 +403,7 @@ public sealed class RecordInspectionTests
             ["acme.example"] = ["v=spf1 -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var sp = dto!.Comparison.Single(c => c.Field == "sp");
@@ -402,7 +424,7 @@ public sealed class RecordInspectionTests
             ["acme.example"] = ["v=spf1 -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var sp = dto!.Comparison.Single(c => c.Field == "sp");
@@ -419,7 +441,7 @@ public sealed class RecordInspectionTests
 
     private static async Task<RecordInspectionDto> InspectAsync(DmarcAnalyzerDbContext db, Guid domainId, FakeDns dns)
     {
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
         Assert.NotNull(dto);
         return dto;
@@ -621,7 +643,7 @@ public sealed class RecordInspectionTests
             ["acme.example._report._dmarc.agency.example"] = ["v=DMARC1"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var dest = Assert.Single(dto!.ExternalDestinations);
@@ -643,7 +665,7 @@ public sealed class RecordInspectionTests
             ["acme.example._report._dmarc.agency.example"] = Array.Empty<string>(),
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var dest = Assert.Single(dto!.ExternalDestinations);
@@ -665,7 +687,7 @@ public sealed class RecordInspectionTests
             ["acme.example._report._dmarc.agency.example"] = null,
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         var dest = Assert.Single(dto!.ExternalDestinations);
@@ -684,7 +706,7 @@ public sealed class RecordInspectionTests
             ["acme.example"] = ["v=spf1 -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         Assert.Empty(dto!.ExternalDestinations);
@@ -711,7 +733,7 @@ public sealed class RecordInspectionTests
             ["mail.acme.example"] = ["v=spf1 -all"],
         });
 
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         Assert.Equal(RecordLookupStatus.Inherited, dto!.Dmarc.Status);
@@ -725,9 +747,116 @@ public sealed class RecordInspectionTests
         var domainId = await SeedDomainWithReportAsync(db, "none");
 
         var dns = new FakeDns([]);
-        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Viewer(Guid.NewGuid()), dns, new DmarcPolicyResolver(dns))
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Viewer(Guid.NewGuid()), dns, new DmarcPolicyResolver(dns), NoWriteBack)
             .InspectAsync(domainId, CancellationToken.None);
 
         Assert.Null(dto);
+    }
+
+    // --- Recheck ---
+
+    [Fact]
+    public async Task Recheck_BypassesCacheForEveryLookup_IncludingAncestors()
+    {
+        await using var db = NewDb();
+        var domainId = await SeedDomainWithReportAsync(db, "reject", domainName: "mail.acme.example");
+
+        // mail.acme.example publishes nothing and inherits from acme.example, so the
+        // recheck has to walk an ancestor — which must be fresh too.
+        var dns = new FakeDns(new()
+        {
+            ["_dmarc.mail.acme.example"] = [],
+            ["_dmarc.acme.example"] = ["v=DMARC1; p=reject"],
+            ["mail.acme.example"] = ["v=spf1 -all"],
+        });
+        var resolver = new DmarcPolicyResolver(dns);
+        var cache = new DnsPolicyCache(db, resolver, Microsoft.Extensions.Logging.Abstractions.NullLogger<DnsPolicyCache>.Instance);
+
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, resolver, cache)
+            .RecheckAsync(domainId, CancellationToken.None);
+
+        Assert.NotNull(dto);
+        Assert.Equal(RecordLookupStatus.Inherited, dto!.Dmarc.Status);
+        Assert.Contains(dns.Queries, q => q.Name == "_dmarc.mail.acme.example");
+        Assert.Contains(dns.Queries, q => q.Name == "_dmarc.acme.example");
+        Assert.Contains(dns.Queries, q => q.Name == "mail.acme.example");
+        Assert.All(dns.Queries, q => Assert.True(q.Bypass, $"{q.Name} was served from cache"));
+    }
+
+    [Fact]
+    public async Task Recheck_BypassesCacheForExternalDestinationChecks()
+    {
+        await using var db = NewDb();
+        var domainId = await SeedDomainWithReportAsync(db, "none");
+
+        var dns = new FakeDns(new()
+        {
+            ["_dmarc.acme.example"] = ["v=DMARC1; p=none; rua=mailto:d@reports.example"],
+            ["acme.example"] = ["v=spf1 -all"],
+            ["acme.example._report._dmarc.reports.example"] = ["v=DMARC1"],
+        });
+        var resolver = new DmarcPolicyResolver(dns);
+        var cache = new DnsPolicyCache(db, resolver, Microsoft.Extensions.Logging.Abstractions.NullLogger<DnsPolicyCache>.Instance);
+
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, resolver, cache)
+            .RecheckAsync(domainId, CancellationToken.None);
+
+        Assert.Equal(ExternalDestinationAuthStatus.Authorized, Assert.Single(dto!.ExternalDestinations).Status);
+        Assert.Contains(dns.Queries, q => q.Name == "acme.example._report._dmarc.reports.example" && q.Bypass);
+    }
+
+    [Fact]
+    public async Task Recheck_StoresTheFreshPolicyOnTheDomain()
+    {
+        await using var db = NewDb();
+        var domainId = await SeedDomainWithReportAsync(db, "none");
+
+        // The stored policy is what the Domains list shows; it still says the record is missing.
+        var domain = await db.Domains.SingleAsync(d => d.Id == domainId);
+        domain.DnsLookupStatus = RecordLookupStatus.Missing;
+        domain.DnsPolicy = null;
+        await db.SaveChangesAsync();
+
+        var dns = new FakeDns(new()
+        {
+            ["_dmarc.acme.example"] = ["v=DMARC1; p=quarantine"],
+        });
+        var resolver = new DmarcPolicyResolver(dns);
+        var cache = new DnsPolicyCache(db, resolver, Microsoft.Extensions.Logging.Abstractions.NullLogger<DnsPolicyCache>.Instance);
+
+        await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, resolver, cache)
+            .RecheckAsync(domainId, CancellationToken.None);
+
+        var stored = await db.Domains.AsNoTracking().SingleAsync(d => d.Id == domainId);
+        Assert.Equal(RecordLookupStatus.Found, stored.DnsLookupStatus);
+        Assert.Equal("quarantine", stored.DnsPolicy);
+    }
+
+    [Fact]
+    public async Task Inspect_UsesTheCache()
+    {
+        await using var db = NewDb();
+        var domainId = await SeedDomainWithReportAsync(db, "none");
+
+        var dns = new FakeDns(new() { ["_dmarc.acme.example"] = ["v=DMARC1; p=none"] });
+        await new RecordInspectionService(db, TestCurrentUserContext.Admin(), dns, new DmarcPolicyResolver(dns), NoWriteBack)
+            .InspectAsync(domainId, CancellationToken.None);
+
+        Assert.NotEmpty(dns.Queries);
+        Assert.All(dns.Queries, q => Assert.False(q.Bypass, $"{q.Name} bypassed the cache on a page load"));
+    }
+
+    [Fact]
+    public async Task Recheck_CrossTenant_ReturnsNullWithoutQueryingDns()
+    {
+        await using var db = NewDb();
+        var domainId = await SeedDomainWithReportAsync(db, "none");
+
+        var dns = new FakeDns([]);
+        var dto = await new RecordInspectionService(db, TestCurrentUserContext.Viewer(Guid.NewGuid()), dns, new DmarcPolicyResolver(dns), NoWriteBack)
+            .RecheckAsync(domainId, CancellationToken.None);
+
+        Assert.Null(dto);
+        Assert.Empty(dns.Queries);
     }
 }

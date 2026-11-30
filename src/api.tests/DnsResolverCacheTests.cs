@@ -20,7 +20,7 @@ public sealed class NullAuthoritativeDnsClientLocator : IAuthoritativeDnsClientL
 /// <summary>
 /// The one half of the bypassCache behavior that is testable without a real
 /// DNS query: a cache hit short-circuits before <c>DnsTxtResolver</c>/
-/// <c>DnsMxResolver</c> ever reach their static <c>LookupClient</c>, so
+/// <c>DnsMxResolver</c> ever reach their DNS client, so
 /// pre-seeding the cache and calling with <c>bypassCache: false</c> is
 /// deterministic and network-free. The other half — that
 /// <c>bypassCache: true</c> actually reaches the network instead of returning
@@ -30,6 +30,10 @@ public sealed class NullAuthoritativeDnsClientLocator : IAuthoritativeDnsClientL
 /// </summary>
 public sealed class DnsResolverCacheTests
 {
+    private static readonly IDnsClientProvider DefaultClients = new DnsClientProvider(
+        Microsoft.Extensions.Options.Options.Create(new DnsOptions()),
+        NullLogger<DnsClientProvider>.Instance);
+
     [Fact]
     public async Task TxtResolver_CacheHit_ReturnsWithoutBypass()
     {
@@ -37,7 +41,7 @@ public sealed class DnsResolverCacheTests
         IReadOnlyList<string> seeded = ["v=STSv1; id=cached"];
         cache.Set("dns-txt:_mta-sts.acme.example", seeded, TimeSpan.FromMinutes(5));
 
-        var resolver = new DnsTxtResolver(cache, NullLogger<DnsTxtResolver>.Instance, new NullAuthoritativeDnsClientLocator());
+        var resolver = new DnsTxtResolver(cache, NullLogger<DnsTxtResolver>.Instance, new NullAuthoritativeDnsClientLocator(), DefaultClients);
         var result = await resolver.ResolveAsync("_mta-sts.acme.example", CancellationToken.None);
 
         Assert.Same(seeded, result);
@@ -50,7 +54,7 @@ public sealed class DnsResolverCacheTests
         IReadOnlyList<MxHost> seeded = [new MxHost(10, "mx1.acme.example")];
         cache.Set("dns-mx:acme.example", seeded, TimeSpan.FromMinutes(5));
 
-        var resolver = new DnsMxResolver(cache, NullLogger<DnsMxResolver>.Instance, new NullAuthoritativeDnsClientLocator());
+        var resolver = new DnsMxResolver(cache, NullLogger<DnsMxResolver>.Instance, new NullAuthoritativeDnsClientLocator(), DefaultClients);
         var result = await resolver.ResolveAsync("acme.example", CancellationToken.None);
 
         Assert.Same(seeded, result);

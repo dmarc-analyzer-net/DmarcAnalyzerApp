@@ -30,7 +30,12 @@ public interface IDmarcPolicyResolver
     /// nearest ancestor's via the DNS tree walk. Never throws on DNS failure — that
     /// comes back as status <c>lookup_failed</c>.
     /// </summary>
-    Task<EffectiveDmarcPolicy> ResolveAsync(string domainName, CancellationToken ct);
+    /// <param name="bypassCache">
+    /// Query DNS now for the domain and every ancestor walked, rather than the cached
+    /// answers — see <see cref="IDnsTxtResolver.ResolveAsync"/>. A fresh own record with a
+    /// stale ancestor would be no fresher than before for an inheriting subdomain.
+    /// </param>
+    Task<EffectiveDmarcPolicy> ResolveAsync(string domainName, CancellationToken ct, bool bypassCache = false);
 }
 
 /// <summary>
@@ -64,11 +69,11 @@ public sealed class DmarcPolicyResolver(IDnsTxtResolver dns) : IDmarcPolicyResol
     private const int MaxAncestors = 5;
 
     /// <inheritdoc />
-    public async Task<EffectiveDmarcPolicy> ResolveAsync(string domainName, CancellationToken ct)
+    public async Task<EffectiveDmarcPolicy> ResolveAsync(string domainName, CancellationToken ct, bool bypassCache = false)
     {
         var name = (domainName ?? string.Empty).Trim().Trim('.');
 
-        var own = RecordInspectionService.ParseDmarc(await dns.ResolveAsync($"_dmarc.{name}", ct));
+        var own = RecordInspectionService.ParseDmarc(await dns.ResolveAsync($"_dmarc.{name}", ct, bypassCache));
         if (own.Status == RecordLookupStatus.Found)
         {
             return new EffectiveDmarcPolicy(own, own.Policy, RecordLookupStatus.Found, null);
@@ -86,7 +91,7 @@ public sealed class DmarcPolicyResolver(IDnsTxtResolver dns) : IDmarcPolicyResol
             ct.ThrowIfCancellationRequested();
 
             var record = RecordInspectionService.ParseDmarc(
-                await dns.ResolveAsync($"_dmarc.{ancestor}", ct));
+                await dns.ResolveAsync($"_dmarc.{ancestor}", ct, bypassCache));
 
             if (record.Status != RecordLookupStatus.Found)
             {

@@ -462,16 +462,67 @@ function RecordBlock({
  * separately from the analytics payload because the server does real DNS
  * lookups — a slow resolver must never block the drill-down render.
  */
-function RecordInspectionCard({ domainId }: { domainId: string }) {
+export function RecordInspectionCard({
+  domainId,
+  onRechecked,
+}: {
+  domainId: string
+  /**
+   * Called after a successful recheck. The page's header and enforcement card read the
+   * same DMARC record, and without a reload they would keep the answer the recheck just
+   * replaced — the card saying "published" above a header saying "no record".
+   */
+  onRechecked?: () => void
+}) {
+  const { user } = useAuth()
+  const staff = isStaff(user)
   const loader = useLoader(
     useCallback(
       () => fetchJson<RecordInspection>(`/api/v1/analytics/domains/${domainId}/records`),
       [domainId],
     ),
   )
-  const inspection = loader.data ?? null
+  // A recheck's answer is held here rather than written into the loader: setData keeps
+  // the loader's error, so a recheck after a failed first load would be discarded and
+  // the error left on screen. Tagged with its domain and dropped when the route moves
+  // on, so it never outlives the domain it describes or masks a later load.
+  const [rechecked, setRechecked] = useState<RecordInspection | null>(null)
+  if (rechecked !== null && rechecked.domainId !== domainId) {
+    setRechecked(null)
+  }
+  const recheckedHere = rechecked?.domainId === domainId ? rechecked : null
+  const inspection = recheckedHere ?? loader.data ?? null
   const busy = loader.loading
-  const error = loadErrorMessage(loader.error, 'Failed to inspect records')
+  const [rechecking, setRechecking] = useState(false)
+  // Tagged with the domain it is about, as in TransportSecurityCard: this card is not
+  // remounted when the route moves to another domain, and a late answer for the old one
+  // must not land on the new one.
+  const [recheckError, setRecheckError] = useState<{ domainId: string; message: string } | null>(
+    null,
+  )
+  const error =
+    (recheckError?.domainId === domainId ? recheckError.message : null) ??
+    (recheckedHere ? null : loadErrorMessage(loader.error, 'Failed to inspect records'))
+
+  const recheck = useCallback(async () => {
+    setRechecking(true)
+    setRecheckError(null)
+    try {
+      const payload = await fetchJson<RecordInspection>(
+        `/api/v1/analytics/domains/${domainId}/records/recheck`,
+        { method: 'POST' },
+      )
+      setRechecked(payload)
+      onRechecked?.()
+    } catch (failure) {
+      setRecheckError({
+        domainId,
+        message: failure instanceof Error ? failure.message : 'Recheck failed',
+      })
+    } finally {
+      setRechecking(false)
+    }
+  }, [domainId, onRechecked])
 
   // Only 'differs' counts. A tag DNS never published has nothing to disagree with,
   // and a tag the reporter omitted says nothing about the record either.
@@ -481,10 +532,22 @@ function RecordInspectionCard({ domainId }: { domainId: string }) {
 
   return (
     <Card pad>
-      <CardHeader
-        title="Record inspection"
-        description="The DMARC and SPF records published in DNS right now, checked against what reporters observed"
-      />
+      <div className="flex items-start justify-between gap-3">
+        <CardHeader
+          title="Record inspection"
+          description="The DMARC and SPF records published in DNS right now, checked against what reporters observed"
+        />
+        {staff ? (
+          <Button variant="outline" size="sm" onClick={() => void recheck()} disabled={rechecking || busy}>
+            {rechecking ? (
+              <Icon name="loader-circle" size={14} className="animate-spin" />
+            ) : (
+              <Icon name="refresh-cw" size={14} />
+            )}
+            Recheck now
+          </Button>
+        ) : null}
+      </div>
       {busy ? (
         <div className="flex items-center gap-2 py-4 text-sm text-secondary">
           <Icon name="loader-circle" size={16} className="animate-spin" />
@@ -2121,6 +2184,8 @@ export function DomainDetailPage() {
   const guidance = loader.data?.guidance ?? null
   const sources = loader.data?.sources ?? NO_SOURCES
   const busy = loader.loading
+  const { reload: reloadLoader } = loader
+  const reloadAnalytics = useCallback(() => void reloadLoader(), [reloadLoader])
   const notFound = loader.error instanceof ApiError && loader.error.status === 404
   const error = notFound ? null : loadErrorMessage(loader.error, 'Failed to load domain analytics')
   const [sortKey, setSortKey] = useState<SourceSortKey | null>(null)
@@ -2496,7 +2561,7 @@ export function DomainDetailPage() {
             </Card>
           </div>
 
-          <RecordInspectionCard domainId={domainId} />
+          <RecordInspectionCard domainId={domainId} onRechecked={reloadAnalytics} />
 
           <TransportSecurityCard domainId={domainId} />
 

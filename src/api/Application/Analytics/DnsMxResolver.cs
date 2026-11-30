@@ -19,22 +19,17 @@ public interface IDnsMxResolver
 }
 
 /// <summary>
-/// MX lookups against the host's configured resolver, mirroring
+/// MX lookups against the configured resolver, mirroring
 /// <see cref="DnsTxtResolver"/> — same privacy rationale (no third-party DoH),
 /// same short cache so a page refresh doesn't re-query DNS.
 /// </summary>
 public sealed class DnsMxResolver(
     IMemoryCache cache,
     ILogger<DnsMxResolver> logger,
-    IAuthoritativeDnsClientLocator authoritativeLocator) : IDnsMxResolver
+    IAuthoritativeDnsClientLocator authoritativeLocator,
+    IDnsClientProvider clients) : IDnsMxResolver
 {
     private static readonly TimeSpan SuccessTtl = TimeSpan.FromMinutes(5);
-    private static readonly LookupClient Client = new(new LookupClientOptions
-    {
-        Timeout = TimeSpan.FromSeconds(3),
-        Retries = 1,
-        UseCache = false, // IMemoryCache above is the cache; keep layers single-purpose
-    });
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MxHost>?> ResolveAsync(string domain, CancellationToken ct, bool bypassCache = false)
@@ -60,7 +55,7 @@ public sealed class DnsMxResolver(
 
         try
         {
-            var response = await Client.QueryAsync(domain, QueryType.MX, cancellationToken: ct);
+            var response = await clients.Resolver.QueryAsync(domain, QueryType.MX, cancellationToken: ct);
 
             // Same contract as the TXT resolver: SERVFAIL/REFUSED reads as
             // "couldn't check" (null), NXDOMAIN is a definitive empty answer.
