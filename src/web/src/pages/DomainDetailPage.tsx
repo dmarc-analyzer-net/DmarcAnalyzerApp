@@ -482,9 +482,17 @@ export function RecordInspectionCard({
       [domainId],
     ),
   )
-  const inspection = loader.data ?? null
+  // A recheck's answer is held here rather than written into the loader: setData keeps
+  // the loader's error, so a recheck after a failed first load would be discarded and
+  // the error left on screen. Tagged with its domain and dropped when the route moves
+  // on, so it never outlives the domain it describes or masks a later load.
+  const [rechecked, setRechecked] = useState<RecordInspection | null>(null)
+  if (rechecked !== null && rechecked.domainId !== domainId) {
+    setRechecked(null)
+  }
+  const recheckedHere = rechecked?.domainId === domainId ? rechecked : null
+  const inspection = recheckedHere ?? loader.data ?? null
   const busy = loader.loading
-  const { setData } = loader
   const [rechecking, setRechecking] = useState(false)
   // Tagged with the domain it is about, as in TransportSecurityCard: this card is not
   // remounted when the route moves to another domain, and a late answer for the old one
@@ -494,7 +502,7 @@ export function RecordInspectionCard({
   )
   const error =
     (recheckError?.domainId === domainId ? recheckError.message : null) ??
-    loadErrorMessage(loader.error, 'Failed to inspect records')
+    (recheckedHere ? null : loadErrorMessage(loader.error, 'Failed to inspect records'))
 
   const recheck = useCallback(async () => {
     setRechecking(true)
@@ -504,7 +512,7 @@ export function RecordInspectionCard({
         `/api/v1/analytics/domains/${domainId}/records/recheck`,
         { method: 'POST' },
       )
-      setData((current) => (current?.domainId === domainId ? payload : current))
+      setRechecked(payload)
       onRechecked?.()
     } catch (failure) {
       setRecheckError({
@@ -514,7 +522,7 @@ export function RecordInspectionCard({
     } finally {
       setRechecking(false)
     }
-  }, [domainId, setData, onRechecked])
+  }, [domainId, onRechecked])
 
   // Only 'differs' counts. A tag DNS never published has nothing to disagree with,
   // and a tag the reporter omitted says nothing about the record either.

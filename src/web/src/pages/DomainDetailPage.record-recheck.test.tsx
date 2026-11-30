@@ -100,6 +100,47 @@ describe('RecordInspectionCard recheck', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /recheck now/i })).toBeEnabled())
   })
 
+  it('recovers from a failed first load', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).endsWith('/records/recheck')) return inspection('found')
+      throw new Error('Failed to inspect records: 502')
+    })
+
+    render(<RecordInspectionCard domainId="d1" />)
+    expect(await screen.findByText('Failed to inspect records: 502')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /recheck now/i }))
+
+    expect(await screen.findByText('v=DMARC1; p=none')).toBeInTheDocument()
+    expect(screen.queryByText('Failed to inspect records: 502')).not.toBeInTheDocument()
+  })
+
+  it('does not put a late answer for the previous domain on the next one', async () => {
+    let finishRecheck: (value: RecordInspection) => void = () => {}
+    fetchMock.mockImplementation((url) => {
+      if (String(url).endsWith('/records/recheck')) {
+        return new Promise<RecordInspection>((resolve) => {
+          finishRecheck = resolve
+        })
+      }
+      const id = String(url).split('/')[5]
+      return Promise.resolve({ ...inspection('missing'), domainId: id, name: `${id}.example` })
+    })
+
+    const { rerender } = render(<RecordInspectionCard domainId="d1" />)
+    await screen.findAllByText('Missing')
+    fireEvent.click(screen.getByRole('button', { name: /recheck now/i }))
+
+    rerender(<RecordInspectionCard domainId="d2" />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/analytics/domains/d2/records'))
+    await screen.findAllByText('Missing')
+
+    finishRecheck({ ...inspection('found'), domainId: 'd1' })
+    await waitFor(() => expect(screen.getByRole('button', { name: /recheck now/i })).toBeEnabled())
+    expect(screen.queryByText('v=DMARC1; p=none')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Missing')).toHaveLength(2)
+  })
+
   it('is not offered to a client viewer', async () => {
     auth.role = 'client_viewer'
     fetchMock.mockResolvedValue(inspection('missing'))
