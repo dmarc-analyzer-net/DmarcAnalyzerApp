@@ -9,6 +9,13 @@ public interface IRecordInspectionService
 {
     /// <summary>Live DNS DMARC/SPF records for the domain, compared against what reporters observed.</summary>
     Task<RecordInspectionDto?> InspectAsync(Guid domainId, CancellationToken ct);
+
+    /// <summary>
+    /// The same inspection with every lookup sent to DNS now instead of served from the
+    /// resolver cache, for an operator who has just published or changed a record. Also
+    /// stores the fresh DMARC policy on the domain, so the list views agree with the card.
+    /// </summary>
+    Task<RecordInspectionDto?> RecheckAsync(Guid domainId, CancellationToken ct);
 }
 
 /// <summary>
@@ -20,10 +27,30 @@ public sealed class RecordInspectionService(
     DmarcAnalyzerDbContext db,
     ICurrentUserContext currentUser,
     IDnsTxtResolver dns,
-    IDmarcPolicyResolver policyResolver) : IRecordInspectionService
+    IDmarcPolicyResolver policyResolver,
+    IDnsPolicyCache policyCache) : IRecordInspectionService
 {
     /// <inheritdoc />
     public async Task<RecordInspectionDto?> InspectAsync(Guid domainId, CancellationToken ct)
+        => (await InspectCoreAsync(domainId, bypassCache: false, ct))?.Inspection;
+
+    /// <inheritdoc />
+    public async Task<RecordInspectionDto?> RecheckAsync(Guid domainId, CancellationToken ct)
+    {
+        var result = await InspectCoreAsync(domainId, bypassCache: true, ct);
+        if (result is null)
+        {
+            return null;
+        }
+
+        // Without this the card would show the fresh answer while the Domains list kept the
+        // cached one until the worker's next pass. A no-op when nothing changed.
+        await policyCache.WriteBackAsync(domainId, result.Value.Effective, ct);
+        return result.Value.Inspection;
+    }
+
+    private async Task<(RecordInspectionDto Inspection, EffectiveDmarcPolicy Effective)?> InspectCoreAsync(
+        Guid domainId, bool bypassCache, CancellationToken ct)
     {
         var domain = await db.Domains
             .AsNoTracking()
@@ -40,8 +67,8 @@ public sealed class RecordInspectionService(
         // Same walk the list views use. Without it this card said "mail receivers apply no
         // policy" for a subdomain the Domains list showed as reject — two screens, one domain,
         // opposite answers.
-        var dmarcTask = policyResolver.ResolveAsync(domain.Name, ct);
-        var spfTask = dns.ResolveAsync(domain.Name, ct);
+        var dmarcTask = policyResolver.ResolveAsync(domain.Name, ct, bypassCache);
+        var spfTask = dns.ResolveAsync(domain.Name, ct, bypassCache);
 
         var observedRow = await db.DmarcReports
             .AsNoTracking()
@@ -66,7 +93,7 @@ public sealed class RecordInspectionService(
         var effective = await dmarcTask;
         var dmarc = DescribeEffective(effective, domain.Name);
         var spf = ParseSpf(await spfTask);
-        var externalDestinations = await CheckExternalDestinationsAsync(domain.Name, dmarc, ct);
+        var externalDestinations = await CheckExternalDestinationsAsync(domain.Name, dmarc, bypassCache, ct);
 
         var observed = observedRow is null
             ? null
@@ -100,7 +127,7 @@ public sealed class RecordInspectionService(
             };
         }
 
-        return new RecordInspectionDto(
+        var inspection = new RecordInspectionDto(
             domain.Id,
             domain.Name,
             dmarc,
@@ -108,6 +135,7 @@ public sealed class RecordInspectionService(
             observed,
             Compare(dmarc, observed),
             externalDestinations);
+        return (inspection, effective);
     }
 
     /// <summary>
@@ -126,7 +154,7 @@ public sealed class RecordInspectionService(
     /// </para>
     /// </summary>
     private async Task<IReadOnlyList<ExternalDestinationAuthDto>> CheckExternalDestinationsAsync(
-        string domainName, DnsDmarcRecordDto record, CancellationToken ct)
+        string domainName, DnsDmarcRecordDto record, bool bypassCache, CancellationToken ct)
     {
         if (record.Status != RecordLookupStatus.Found)
         {
@@ -163,7 +191,7 @@ public sealed class RecordInspectionService(
             ct.ThrowIfCancellationRequested();
 
             var name = $"{domainName}._report._dmarc.{dest}";
-            var txts = await dns.ResolveAsync(name, ct);
+            var txts = await dns.ResolveAsync(name, ct, bypassCache);
 
             if (txts is null)
             {

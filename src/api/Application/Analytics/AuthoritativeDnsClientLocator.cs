@@ -33,18 +33,13 @@ public interface IAuthoritativeDnsClientLocator
 /// matters — comes from the direct, non-recursive query.
 /// </para>
 /// </summary>
-public sealed class AuthoritativeDnsClientLocator(ILogger<AuthoritativeDnsClientLocator> logger)
+public sealed class AuthoritativeDnsClientLocator(
+    ILogger<AuthoritativeDnsClientLocator> logger,
+    IDnsClientProvider clients)
     : IAuthoritativeDnsClientLocator
 {
     /// <summary>Stops before trying a bare TLD, which would return the registry's own servers, not the domain's.</summary>
     public const int MaxAncestors = 4;
-
-    private static readonly LookupClient DiscoveryClient = new(new LookupClientOptions
-    {
-        Timeout = TimeSpan.FromSeconds(2),
-        Retries = 0,
-        UseCache = false,
-    });
 
     /// <inheritdoc />
     public async Task<LookupClient?> LocateAsync(string name, CancellationToken ct)
@@ -116,7 +111,7 @@ public sealed class AuthoritativeDnsClientLocator(ILogger<AuthoritativeDnsClient
     {
         try
         {
-            var response = await DiscoveryClient.QueryAsync(name, QueryType.NS, cancellationToken: ct);
+            var response = await clients.Discovery.QueryAsync(name, QueryType.NS, cancellationToken: ct);
             return response.HasError ? null : response.Answers.NsRecords().ToArray();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -130,14 +125,14 @@ public sealed class AuthoritativeDnsClientLocator(ILogger<AuthoritativeDnsClient
     {
         try
         {
-            var response = await DiscoveryClient.QueryAsync(host, QueryType.A, cancellationToken: ct);
+            var response = await clients.Discovery.QueryAsync(host, QueryType.A, cancellationToken: ct);
             var address = response.Answers.ARecords().FirstOrDefault()?.Address;
             if (address is not null)
             {
                 return address;
             }
 
-            var v6 = await DiscoveryClient.QueryAsync(host, QueryType.AAAA, cancellationToken: ct);
+            var v6 = await clients.Discovery.QueryAsync(host, QueryType.AAAA, cancellationToken: ct);
             return v6.Answers.AaaaRecords().FirstOrDefault()?.Address;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

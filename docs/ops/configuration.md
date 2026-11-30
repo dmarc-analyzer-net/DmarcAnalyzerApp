@@ -253,6 +253,38 @@ the public `GET /api/v1/branding`, so a client sees it before signing in.
 |---|---|---|
 | `Dns__Enabled` | `true` | Resolve each domain's published DMARC record so the console can show live policy. |
 | `Dns__RefreshIntervalHours` | `6` | Gap between refreshes. |
+| `Dns__Servers__0` | *(empty)* | Resolver to send every DNS lookup to instead of the host's, as an IP address with an optional port: `1.1.1.1`, `10.0.0.53:5353`, `[2606:4700:4700::1111]:53`. Add `Dns__Servers__1` and so on for redundancy: lookups rotate across the list, and one that stops answering is skipped for a while. Empty uses the resolver the host or container is configured with. An entry that is not an IP address stops the process at startup. |
+
+Every DNS lookup the app makes — the DMARC, SPF and MX records on a domain's page, the
+policy shown in the domain list, and the MTA-STS and TLS-RPT records — goes to the host's
+resolver by default. That is usually right, and it keeps your clients' domain names away
+from any resolver you did not choose.
+
+**Set `Dns__Servers` when the host's resolver does not see public DNS.** The common case is
+split-horizon DNS: the host resolves through an internal server, such as an Active
+Directory domain controller, that holds its own copy of a zone with the same name as the
+public one. That server answers authoritatively for the zone, so a record published only
+in public DNS comes back as not existing, and the domain page says the DMARC or SPF record
+is missing while receivers on the internet see it fine. Pointing the app at a public
+resolver shows what receivers see:
+
+```yaml
+# Compose
+environment:
+  Dns__Servers__0: "1.1.1.1"
+  Dns__Servers__1: "9.9.9.9"
+```
+
+When the worker runs as its own container, set it there too — the worker refreshes the
+policy the domain list shows. The resolver has to be reachable on the given port, UDP and TCP; if the network
+only allows DNS to the internal servers, lookups fail and the page says the check could
+not be completed, rather than calling the record missing.
+
+**Recheck** on a domain's Record inspection card (staff only) queries DNS again right
+away instead of answering from the app's five-minute cache, and asks the domain's own
+nameservers directly first, so a record published a moment ago shows up without waiting
+for any resolver's cache to expire. If the nameservers cannot be reached directly, it
+falls back to the configured resolver.
 
 ## MTA-STS checks (`MtaSts`)
 

@@ -133,11 +133,7 @@ if (mode == AppMode.Worker)
     workerBuilder.Services.AddMemoryCache();
     // The digest names failing sources by their PTR hostname.
     workerBuilder.Services.AddSingleton<IHostnameResolver, HostnameResolver>();
-    workerBuilder.Services.Configure<DnsOptions>(workerBuilder.Configuration.GetSection("Dns"));
-    workerBuilder.Services.AddSingleton<IAuthoritativeDnsClientLocator, AuthoritativeDnsClientLocator>();
-    workerBuilder.Services.AddSingleton<IDnsTxtResolver, DnsTxtResolver>();
-    workerBuilder.Services.AddScoped<IDmarcPolicyResolver, DmarcPolicyResolver>();
-    workerBuilder.Services.AddScoped<IDnsPolicyCache, DnsPolicyCache>();
+    workerBuilder.Services.AddDnsResolution(workerBuilder.Configuration);
     workerBuilder.Services.AddMtaStsMonitoring(workerBuilder.Configuration);
     workerBuilder.Services.Configure<WorkerOptions>(workerBuilder.Configuration.GetSection("Worker"));
     // Backup offload runs on the loop, so the worker host needs the whole chain — the
@@ -304,11 +300,7 @@ builder.Services.AddScoped<IDigestService, DigestService>();
 builder.Services.AddSingleton<DigestRenderer>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IHostnameResolver, HostnameResolver>();
-builder.Services.AddSingleton<IAuthoritativeDnsClientLocator, AuthoritativeDnsClientLocator>();
-builder.Services.AddSingleton<IDnsTxtResolver, DnsTxtResolver>();
-builder.Services.AddScoped<IDmarcPolicyResolver, DmarcPolicyResolver>();
-builder.Services.Configure<DnsOptions>(builder.Configuration.GetSection("Dns"));
-builder.Services.AddScoped<IDnsPolicyCache, DnsPolicyCache>();
+builder.Services.AddDnsResolution(builder.Configuration);
 builder.Services.AddMtaStsMonitoring(builder.Configuration);
 builder.Services.AddScoped<IMtaStsPolicyHostService, MtaStsPolicyHostService>();
 builder.Services.AddScoped<IMtaStsPolicyAdminService, MtaStsPolicyAdminService>();

@@ -25,22 +25,18 @@ public interface IDnsTxtResolver
 }
 
 /// <summary>
-/// TXT lookups against the host's configured resolver (not a hardcoded public
-/// DoH endpoint — a self-hosted deployment shouldn't leak its clients' domains
-/// to a third party). Cached briefly so a page refresh doesn't re-query DNS.
+/// TXT lookups against the host's configured resolver, or the ones named in
+/// <c>Dns__Servers</c> (never a hardcoded public endpoint — a self-hosted deployment
+/// shouldn't leak its clients' domains to a third party it did not choose). Cached
+/// briefly so a page refresh doesn't re-query DNS.
 /// </summary>
 public sealed class DnsTxtResolver(
     IMemoryCache cache,
     ILogger<DnsTxtResolver> logger,
-    IAuthoritativeDnsClientLocator authoritativeLocator) : IDnsTxtResolver
+    IAuthoritativeDnsClientLocator authoritativeLocator,
+    IDnsClientProvider clients) : IDnsTxtResolver
 {
     private static readonly TimeSpan SuccessTtl = TimeSpan.FromMinutes(5);
-    private static readonly LookupClient Client = new(new LookupClientOptions
-    {
-        Timeout = TimeSpan.FromSeconds(3),
-        Retries = 1,
-        UseCache = false, // IMemoryCache above is the cache; keep layers single-purpose
-    });
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>?> ResolveAsync(string name, CancellationToken ct, bool bypassCache = false)
@@ -68,7 +64,7 @@ public sealed class DnsTxtResolver(
 
         try
         {
-            var response = await Client.QueryAsync(name, QueryType.TXT, cancellationToken: ct);
+            var response = await clients.Resolver.QueryAsync(name, QueryType.TXT, cancellationToken: ct);
 
             // DnsClient does not throw on DNS-level errors (ThrowDnsErrors is
             // off). A SERVFAIL/REFUSED must read as "couldn't check", not as an
