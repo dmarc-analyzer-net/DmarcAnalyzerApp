@@ -158,6 +158,9 @@ public sealed class ReportMailPartsTests
     [InlineData("image/svg+xml", "logo.svg")]
     [InlineData("image/png", "logo.png")]
     [InlineData("text/html", "message.html")]
+    // A report-shaped type does not rescue a name that is not report-shaped: a sender that
+    // labels everything octet-stream would otherwise let the SVG straight back in.
+    [InlineData("application/octet-stream", "logo.svg")]
     public void ANamedInlinePartThatIsNotAReportIsNotACandidate(string contentType, string fileName)
     {
         var mail = WithReportPart(

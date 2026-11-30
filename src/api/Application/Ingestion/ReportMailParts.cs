@@ -17,7 +17,8 @@ namespace DmarcAnalyzer.Api.Application.Ingestion;
 /// <para>
 /// So the disposition header is treated as one signal among several rather than as the gate.
 /// A part is a candidate when it is an attachment, when its file name ends the way a report's
-/// does, or when its content type is one reports are sent as.
+/// does, or — for a part with no file name at all — when its content type is one reports are
+/// sent as.
 /// </para>
 /// <para>
 /// Not "any part that names a file", which reads as the simpler rule and would be wrong. An
@@ -28,6 +29,11 @@ namespace DmarcAnalyzer.Api.Application.Ingestion;
 /// be a second behaviour change riding on this one.
 /// </para>
 /// <para>
+/// A name, once given, is the whole answer for a non-attachment part: the content type is not
+/// consulted as a fallback. A sender that labels everything <c>application/octet-stream</c>
+/// would otherwise let that same <c>logo.svg</c> back in through the type check.
+/// </para>
+/// <para>
 /// Like <see cref="MimeMessage.Attachments"/>, this does not descend into an attached
 /// <c>message/rfc822</c>: that part is handed over whole when it is an attachment, as before,
 /// and the extractor decides what it is.
@@ -36,9 +42,8 @@ namespace DmarcAnalyzer.Api.Application.Ingestion;
 public static class ReportMailParts
 {
     /// <summary>
-    /// Content types reports arrive as. Matched only for parts that are neither attachments
-    /// nor named, which is the case a sender leaves the type as its only description of the
-    /// part. <c>application/octet-stream</c> is here because it is what a sender that does not
+    /// Content types reports arrive as. Consulted only for parts that are neither attachments
+    /// nor named, where the sender left the type as its only description of the part. <c>application/octet-stream</c> is here because it is what a sender that does not
     /// know better labels a gzip file.
     /// </summary>
     private static readonly HashSet<string> ReportContentTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -57,8 +62,8 @@ public static class ReportMailParts
     };
 
     /// <summary>
-    /// File name endings a report is sent under, compressed or not. A sender that misnames
-    /// the file still gets through on content type; this only has to recognise the names.
+    /// File name endings a report is sent under, compressed or not. A misnamed report still
+    /// gets through when it is marked as an attachment, as it always did.
     /// </summary>
     private static readonly string[] ReportFileSuffixes = [".xml", ".json", ".gz", ".gzip", ".zip"];
 
@@ -84,10 +89,9 @@ public static class ReportMailParts
         }
 
         var name = FileNameOf(part)?.Trim();
-        if (!string.IsNullOrEmpty(name) &&
-            ReportFileSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+        if (!string.IsNullOrEmpty(name))
         {
-            return true;
+            return ReportFileSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
         }
 
         return ReportContentTypes.Contains(part.ContentType?.MimeType ?? string.Empty);
