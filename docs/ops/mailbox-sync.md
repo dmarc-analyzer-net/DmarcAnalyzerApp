@@ -114,6 +114,18 @@ And three for S3:
 - `the POP3 server does not support UIDL`
   - No durable checkpoint is possible, so the source is refused rather than run.
   - Action: move the mailbox to IMAP, or use a POP3 server that implements UIDL.
+- messages scanned is higher than attachments processed, with no parse failures
+  - Some messages held nothing the extractor could read. Non-report mail in the same
+    mailbox does this legitimately. The sync reads every part that could carry a report,
+    not only parts marked `Content-Disposition: attachment`: a part marked `inline`,
+    a part with no disposition header, and a single-part message whose body *is* the
+    report all count.
+  - Action: each such message is logged at Information as "held no report and was
+    skipped", with its message id, subject and a list of its parts (content type,
+    disposition, file name). That line says what the app saw. The checkpoint has already
+    moved past the message, so a real report skipped this way is not retried. Recover it
+    by replaying the report-mail archive through an S3 source, if archiving was on when it
+    arrived, or by pushing the file to `POST /api/v1/reports`.
 - POP3 messages scanned stays equal to the mailbox size every pass
   - The checkpoint UIDL is not surviving between passes.
   - Action: check the worker log for the "checkpoint is no longer in the mailbox"

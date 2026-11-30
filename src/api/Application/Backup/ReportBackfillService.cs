@@ -363,7 +363,10 @@ public sealed class ReportBackfillService(
             return;
         }
 
-        foreach (var attachment in message.Attachments)
+        // The same parts the sync pass reads. Rows stored from a report that was not marked
+        // as an attachment only exist since the sync pass stopped requiring that, and
+        // reading the archive any narrower would skip exactly those.
+        foreach (var attachment in ReportMailParts.Candidates(message))
         {
             ct.ThrowIfCancellationRequested();
 

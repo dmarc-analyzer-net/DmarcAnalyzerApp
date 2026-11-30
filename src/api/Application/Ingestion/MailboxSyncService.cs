@@ -171,15 +171,12 @@ public sealed class MailboxSyncService(
                         mail.Date.UtcDateTime, operationToken);
                 }
 
-                if (!mail.Attachments.Any())
-                {
-                    // Nothing to extract, but the message has been dealt with — see the
-                    // note at the end of the loop body for why that matters.
-                    highestProcessed = message;
-                    continue;
-                }
+                // Every part that could hold a report, not only those marked
+                // "attachment" — see ReportMailParts for the senders that do not.
+                var payloadsInMessage = 0;
+                var failedInMessage = false;
 
-                foreach (var attachment in mail.Attachments)
+                foreach (var attachment in ReportMailParts.Candidates(mail))
                 {
                     operationToken.ThrowIfCancellationRequested();
 
@@ -196,16 +193,14 @@ public sealed class MailboxSyncService(
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
                         parseFailures++;
+                        failedInMessage = true;
                         logger.LogWarning(ex,
                             "Failed to extract report attachment {AttachmentName} for report source {ReportSourceId}",
                             GetAttachmentFileName(attachment), reportSource.Id);
                         continue;
                     }
 
-                    if (payloads.Count == 0)
-                    {
-                        continue;
-                    }
+                    payloadsInMessage += payloads.Count;
 
                     foreach (var payload in payloads)
                     {
@@ -253,6 +248,20 @@ public sealed class MailboxSyncService(
                             }
                         }
                     }
+                }
+
+                if (payloadsInMessage == 0 && !failedInMessage)
+                {
+                    // The one outcome the run's counters cannot show: the message is
+                    // scanned, nothing fails, nothing is inserted. A mailbox that also gets
+                    // non-report mail produces this legitimately, so it is not a warning —
+                    // but a report the app could not see produced it too, invisibly, and the
+                    // checkpoint means it is never looked at again. Naming the parts is what
+                    // lets an operator tell the two apart from the log alone.
+                    logger.LogInformation(
+                        "Message {MessageId} ({Subject}) for report source {ReportSourceId} held no report " +
+                        "and was skipped; its parts: {Parts}",
+                        mail.MessageId, mail.Subject, reportSource.Id, ReportMailParts.Describe(mail));
                 }
 
                 // Advanced only now that the message is fully handled, never on the way

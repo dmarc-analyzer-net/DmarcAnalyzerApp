@@ -205,6 +205,33 @@ public sealed class Pop3MailboxSyncTests(PostgresFixture postgres) : IAsyncLifet
     }
 
     /// <summary>
+    /// Reports whose part is not marked <c>Content-Disposition: attachment</c>. Both shapes
+    /// were scanned, counted as neither inserted nor failed, and checkpointed past — so the
+    /// report was lost without a trace. Delivered over SMTP and read back over POP3, so the
+    /// headers are the ones that crossed a real mail server, not the ones MimeKit's object
+    /// model would assume.
+    /// </summary>
+    [Fact]
+    public async Task AReportNotMarkedAsAnAttachmentIsStillIngested()
+    {
+        await DeliverReportAsync("report-inline", "acme.test", ReportPartShape.Inline);
+        await DeliverReportAsync("report-bare", "acme.test", ReportPartShape.NoDisposition);
+
+        var result = await SyncAsync();
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(2, result.MessagesScanned);
+        Assert.Equal(2, result.AttachmentsProcessed);
+        Assert.Equal(2, result.ReportsInserted);
+        Assert.Equal(0, result.ParseFailures);
+
+        await using var db = postgres.CreateContext();
+        Assert.Equal(
+            ["report-bare", "report-inline"],
+            await db.DmarcReports.Select(x => x.ReportId).OrderBy(x => x).ToListAsync());
+    }
+
+    /// <summary>
     /// A source pointed at a host that is not there fails as a failure — with the reason on
     /// the run row, which is the only place an operator will see it.
     /// </summary>
@@ -262,24 +289,48 @@ public sealed class Pop3MailboxSyncTests(PostgresFixture postgres) : IAsyncLifet
             .FirstOrDefaultAsync();
     }
 
-    private async Task DeliverReportAsync(string reportId, string policyDomain)
+    /// <summary>How the report part declares itself — the header senders disagree on.</summary>
+    private enum ReportPartShape
+    {
+        Attachment,
+        Inline,
+        NoDisposition,
+    }
+
+    private async Task DeliverReportAsync(
+        string reportId, string policyDomain, ReportPartShape shape = ReportPartShape.Attachment)
     {
         var message = NewMessage(
             $"Report domain: {policyDomain} Submitter: google.com Report-ID: {reportId}",
             body: "Report attached.");
 
-        var body = new Multipart("mixed")
+        var fileName = $"google.com!{policyDomain}!1754006400!1754092800.xml.gz";
+        var part = new MimePart("application", "gzip")
+        {
+            Content = new MimeContent(new MemoryStream(GzipReport(reportId, policyDomain))),
+            ContentTransferEncoding = ContentEncoding.Base64,
+        };
+
+        // Not the FileName setter: on a part with no disposition it adds an "attachment" one,
+        // which is the header the last two shapes exist to leave out.
+        switch (shape)
+        {
+            case ReportPartShape.Attachment:
+                part.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment) { FileName = fileName };
+                break;
+            case ReportPartShape.Inline:
+                part.ContentDisposition = new ContentDisposition(ContentDisposition.Inline) { FileName = fileName };
+                break;
+            case ReportPartShape.NoDisposition:
+                part.ContentType.Name = fileName;
+                break;
+        }
+
+        message.Body = new Multipart("mixed")
         {
             new TextPart("plain") { Text = "Report attached." },
-            new MimePart("application", "gzip")
-            {
-                Content = new MimeContent(new MemoryStream(GzipReport(reportId, policyDomain))),
-                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
-                ContentTransferEncoding = ContentEncoding.Base64,
-                FileName = $"google.com!{policyDomain}!1754006400!1754092800.xml.gz",
-            },
+            part,
         };
-        message.Body = body;
 
         await DeliverAsync(message);
     }
