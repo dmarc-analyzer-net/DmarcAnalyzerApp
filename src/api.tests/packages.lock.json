@@ -36,14 +36,14 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.1, )",
-        "resolved": "4.0.1",
-        "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "AWSSDK.Core": {
         "type": "Transitive",
-        "resolved": "4.1.1.2",
-        "contentHash": "RETCWprYHiCwwL6mgLnhCF/w7gwpHaGVIKU+Th+xDs0yzs2b7rgz09nicLT5+k0qm7OJxze6fqiU4ZdmC3tu5A==",
+        "resolved": "4.1.1.3",
+        "contentHash": "3RoXkLV9Fa9We4ZgafbWoBGhYGEeB9XJUWN7Nr0jTgQoJMhI6aIdv1QPZJ849/kl+udW/yiuRjSiA5VrU+S7bw==",
         "dependencies": {
           "AWSSDK.Extensions.Numerics": "[4.1.0, 5.0.0)",
           "System.IO.Hashing": "11.0.0"
@@ -56,26 +56,26 @@
       },
       "AWSSDK.RDS": {
         "type": "Transitive",
-        "resolved": "4.1.2",
-        "contentHash": "H7XzJRc2LxaYE62ROqjnN1VesMtnHtb0ZBDOyvj8UqzsM3pi7Dm181JYkCScezMcRbYwH26Pkc5LFK+G4pka9Q==",
+        "resolved": "4.1.3",
+        "contentHash": "hFd/h4cqmV7KhKAXLRdjzT9VqcFnMCrvikkD+1gyJuumu702qiWIIVHynPeebZbNQ/42SUCXPeUR3B5eChZSkQ==",
         "dependencies": {
-          "AWSSDK.Core": "[4.1.1.2, 5.0.0)"
+          "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
       },
       "AWSSDK.S3": {
         "type": "Transitive",
-        "resolved": "4.1.2.1",
-        "contentHash": "5NYXkjBc8uQz5RFtpubw6NcjFahIiVTIq4rucZv6y8q9QSaO33PWsJHnkxrtmXRCXft0Fke1gnv6gvMP5wR1nw==",
+        "resolved": "4.1.4",
+        "contentHash": "oV8t57o+Mi2qDdrPIwSjIxQO8xH4V4ltq2bNnwexka/xgi3o+JSxoSjb3uUIANoX2vQo7cE6kzUW0r/E3i00cA==",
         "dependencies": {
-          "AWSSDK.Core": "[4.1.1.1, 5.0.0)"
+          "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
       },
       "AWSSDK.SecurityToken": {
         "type": "Transitive",
-        "resolved": "4.1.1.1",
-        "contentHash": "kPtMCvLbVqG/vwsdXwNlwVTkxNcfIBh9MnXacfv8rrdZaZrbLCxRqdGCdGY2Ccc08ySqkwThMLHKu6jUyA88OA==",
+        "resolved": "4.1.2",
+        "contentHash": "H+NoKFuYYGm4pTjSb2VSN4nGpKAOgLrwxIroIeYLTxOYdmGHEA2jHkDyI8RR0Tq+DgIsLq4nj+yQXUsNrb4JPw==",
         "dependencies": {
-          "AWSSDK.Core": "[4.1.1.2, 5.0.0)"
+          "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
       },
       "BouncyCastle.Cryptography": {
@@ -605,9 +605,9 @@
       "dmarcanalyzer.api": {
         "type": "Project",
         "dependencies": {
-          "AWSSDK.RDS": "[4.1.2, )",
-          "AWSSDK.S3": "[4.1.2.1, )",
-          "AWSSDK.SecurityToken": "[4.1.1.1, )",
+          "AWSSDK.RDS": "[4.1.3, )",
+          "AWSSDK.S3": "[4.1.4, )",
+          "AWSSDK.SecurityToken": "[4.1.2, )",
           "Carter": "[10.0.0, )",
           "DmarcRua": "[2.1.1, )",
           "DnsClient": "[1.8.0, )",
