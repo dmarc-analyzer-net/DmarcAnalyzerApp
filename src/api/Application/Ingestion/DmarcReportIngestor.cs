@@ -117,7 +117,7 @@ public sealed class DmarcReportIngestor(
         // from before the column are null, which readers show as "not recorded".
         var parseMessages = DmarcReportParseMessagesJson.Serialize(parsed.ValidationMessages);
         var parseWarningCount = parsed.ValidationMessages.Count(x => DmarcReportParseSeverity.IsAtLeastWarning(x.Severity));
-        var rows = await db.Database.ExecuteSqlInterpolatedAsync($@"
+        var rows = await db.Database.ExecuteSqlAsync($@"
             INSERT INTO dmarc_report
                 (""Id"", ""DomainId"", ""ReportSourceId"", ""OrganizationName"", ""ReportId"", ""RangeBeginUtc"", ""RangeEndUtc"", ""RecordCount"", ""IngestedAtUtc"", ""PublishedPolicy"", ""SubdomainPolicy"", ""PublishedPct"", ""DkimAlignment"", ""SpfAlignment"", ""ReportFormat"", ""NonexistentSubdomainPolicy"", ""Testing"", ""DiscoveryMethod"", ""Generator"", ""ReportErrors"", ""ParseMessages"", ""ParseWarningCount"", ""ParseMessagesOrigin"", ""ParseMessagesRecordedAtUtc"")
             VALUES
@@ -134,7 +134,7 @@ public sealed class DmarcReportIngestor(
         foreach (var record in parsed.Records)
         {
             var recordId = Guid.NewGuid();
-            await db.Database.ExecuteSqlInterpolatedAsync($@"
+            await db.Database.ExecuteSqlAsync($@"
                 INSERT INTO dmarc_report_record
                     (""Id"", ""DmarcReportId"", ""SourceIp"", ""MessageCount"", ""Disposition"", ""DkimResult"", ""SpfResult"", ""HeaderFrom"", ""EnvelopeFrom"", ""EnvelopeTo"", ""ReportRangeBeginUtc"")
                 VALUES
@@ -143,7 +143,7 @@ public sealed class DmarcReportIngestor(
 
             foreach (var dkim in record.DkimAuthResults)
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($@"
+                await db.Database.ExecuteSqlAsync($@"
                     INSERT INTO dmarc_report_record_dkim_auth_result
                         (""Id"", ""DmarcReportRecordId"", ""Domain"", ""Selector"", ""Result"", ""HumanResult"")
                     VALUES
@@ -153,7 +153,7 @@ public sealed class DmarcReportIngestor(
 
             foreach (var spf in record.SpfAuthResults)
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($@"
+                await db.Database.ExecuteSqlAsync($@"
                     INSERT INTO dmarc_report_record_spf_auth_result
                         (""Id"", ""DmarcReportRecordId"", ""Domain"", ""Scope"", ""Result"", ""HumanResult"")
                     VALUES
@@ -167,7 +167,7 @@ public sealed class DmarcReportIngestor(
         ReportSource source, string policyDomain, string reportId, string organizationName,
         DmarcReportParseResult parsed, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($@"
+        await db.Database.ExecuteSqlAsync($@"
             INSERT INTO dmarc_report_ingest
                 (""Id"", ""ClientId"", ""ReportSourceId"", ""PolicyDomain"", ""ReportId"", ""ReportRangeBeginUtc"", ""ReportRangeEndUtc"", ""OrganizationName"", ""RecordCount"", ""IngestedAtUtc"")
             VALUES

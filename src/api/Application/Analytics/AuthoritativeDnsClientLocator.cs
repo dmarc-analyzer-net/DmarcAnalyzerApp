@@ -1,6 +1,9 @@
 using System.Net;
 using DnsClient;
 using DnsClient.Protocol;
+// .NET 11 added System.Net.NsRecord, which the implicit System.Net import makes
+// ambiguous with DnsClient's. Every NS record here comes from DnsClient.
+using NsRecord = DnsClient.Protocol.NsRecord;
 
 namespace DmarcAnalyzer.Api.Application.Analytics;
 

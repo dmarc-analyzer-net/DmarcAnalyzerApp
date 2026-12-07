@@ -14,6 +14,12 @@ namespace DmarcAnalyzer.Api.IntegrationTests;
 /// catalogued, which the migrations already have to account for.
 /// </para>
 /// <para>
+/// <c>POSTGRES_TEST_IMAGE</c> overrides the image. CI uses it to run the suite a second
+/// time against the oldest supported major (<see cref="PostgresCompatibility"/>), because
+/// a floor nothing tests is a floor nobody knows is broken: a migration in 0.14.0 moved
+/// the real minimum from 14 to 15 and nothing noticed until the .NET 11 upgrade looked.
+/// </para>
+/// <para>
 /// Migrations are applied rather than <c>EnsureCreated</c>. <c>EnsureCreated</c> builds the
 /// schema from the model and would skip the migration chain entirely, so the thing shipped
 /// to operators — the chain — would never be exercised. Applying it here means a broken
@@ -22,7 +28,10 @@ namespace DmarcAnalyzer.Api.IntegrationTests;
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(
+            Environment.GetEnvironmentVariable("POSTGRES_TEST_IMAGE") is { Length: > 0 } image
+                ? image
+                : "postgres:18-alpine")
         .WithDatabase("dmarc_analyzer")
         .Build();
 
@@ -40,7 +49,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public DmarcAnalyzerDbContext CreateContext()
         => new(new DbContextOptionsBuilder<DmarcAnalyzerDbContext>()
-            .UseNpgsql(ConnectionString)
+            .UseNpgsql(ConnectionString, npgsql => PostgresCompatibility.Apply(npgsql))
             .Options);
 
     /// <summary>

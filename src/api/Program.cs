@@ -44,7 +44,7 @@ if (mode == AppMode.Migrate)
 
     var migrateDataSource = DatabaseDataSource.Create(migrateBuilder.Configuration, migrateConnectionString);
     migrateBuilder.Services.AddDbContext<DmarcAnalyzerDbContext>(options =>
-        options.UseNpgsql(migrateDataSource));
+        options.UseNpgsql(migrateDataSource, npgsql => PostgresCompatibility.Apply(npgsql)));
     migrateBuilder.Services.AddHttpContextAccessor();
     migrateBuilder.Services.AddScoped<ICurrentUserContext, SystemUserContext>();
     migrateBuilder.Services.AddScoped<IAuditLog, AuditLog>();
@@ -99,7 +99,7 @@ if (mode == AppMode.Worker)
 
     var workerDataSource = DatabaseDataSource.Create(workerBuilder.Configuration, workerConnectionString);
     workerBuilder.Services.AddDbContext<DmarcAnalyzerDbContext>(options =>
-        options.UseNpgsql(workerDataSource));
+        options.UseNpgsql(workerDataSource, npgsql => PostgresCompatibility.Apply(npgsql)));
     workerBuilder.Services.AddCredentialProtection(workerBuilder.Configuration);
     workerBuilder.Services.AddScoped<IDmarcReportParser, DmarcRuaReportParser>();
     workerBuilder.Services.AddScoped<ITlsRptReportParser, TlsRptReportParser>();
@@ -183,7 +183,7 @@ if (mode == AppMode.MtaSts)
 
     var mtaStsDataSource = DatabaseDataSource.Create(mtaStsBuilder.Configuration, mtaStsConnectionString);
     mtaStsBuilder.Services.AddDbContext<DmarcAnalyzerDbContext>(options =>
-        options.UseNpgsql(mtaStsDataSource));
+        options.UseNpgsql(mtaStsDataSource, npgsql => PostgresCompatibility.Apply(npgsql)));
     mtaStsBuilder.Services.AddMemoryCache();
     mtaStsBuilder.Services.Configure<MtaStsOptions>(mtaStsBuilder.Configuration.GetSection("MtaSts"));
     mtaStsBuilder.Services.AddScoped<IMtaStsPolicyHostService, MtaStsPolicyHostService>();
@@ -247,7 +247,7 @@ builder.Services.AddRouting(options => options.LowercaseUrls = true);
 // mean one pool per request.
 var dataSource = DatabaseDataSource.Create(builder.Configuration, connectionString);
 builder.Services.AddDbContext<DmarcAnalyzerDbContext>(options =>
-    options.UseNpgsql(dataSource));
+    options.UseNpgsql(dataSource, npgsql => PostgresCompatibility.Apply(npgsql)));
 builder.Services.AddCredentialProtection(builder.Configuration);
 builder.Services.AddOidcAuthentication(builder.Configuration);
 builder.Services.AddScoped<IOidcSignInService, OidcSignInService>();

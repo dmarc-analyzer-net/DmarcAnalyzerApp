@@ -52,7 +52,7 @@ public sealed class DomainIngestResolver(DmarcAnalyzerDbContext db) : IDomainIng
         }
 
         var createdId = Guid.NewGuid();
-        await db.Database.ExecuteSqlInterpolatedAsync($@"
+        await db.Database.ExecuteSqlAsync($@"
             INSERT INTO domain
                 (""Id"", ""ClientId"", ""Name"", ""IsActive"", ""CreatedAtUtc"", ""UpdatedAtUtc"")
             VALUES
