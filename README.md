@@ -20,7 +20,7 @@ Built with:
 
 - ASP.NET Core + Carter (`src/api`)
 - React + Vite (`src/web`)
-- PostgreSQL (for local/dev and container deployments)
+- PostgreSQL 15 or newer
 
 ## Quick Start (prebuilt image)
 
@@ -47,7 +47,7 @@ Compose v2.24 or newer:
 
 | Instead of the bundled database or the single container | |
 |---|---|
-| Use a Postgres you already run | `-f compose.yml -f compose.external-db.yml` |
+| Use a Postgres you already run (15 or newer) | `-f compose.yml -f compose.external-db.yml` |
 | Run the worker separately | `-f compose.yml -f compose.split.yml` |
 | Both | add both `-f` flags |
 
@@ -97,7 +97,7 @@ Run API and frontend directly for fast iteration and hot reload.
 
 Prerequisites:
 
-- .NET SDK 10
+- .NET SDK 11
 - Node.js 22+
 
 Terminal 1 - API (hot reload):

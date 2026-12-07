@@ -28,7 +28,7 @@ public sealed class DmarcAnalyzerDbContextFactory : IDesignTimeDbContextFactory<
             // partway through AddDmarcReportRecordRangeBegin on a real database
             // while the startup and endpoint paths, which both set 10 minutes,
             // completed. Same budget here so all three behave alike.
-            .UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(MigrationCommandTimeoutSeconds))
+            .UseNpgsql(connectionString, npgsql => PostgresCompatibility.Apply(npgsql.CommandTimeout(MigrationCommandTimeoutSeconds)))
             .Options;
 
         return new DmarcAnalyzerDbContext(options);

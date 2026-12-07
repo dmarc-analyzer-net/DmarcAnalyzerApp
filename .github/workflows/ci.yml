@@ -66,7 +66,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: API tests
         run: dotnet test src/api.tests/DmarcAnalyzer.Api.Tests.csproj --nologo
@@ -78,6 +78,15 @@ jobs:
       # in that code shipped past a green run. Docker is already present on this runner.
       - name: Ingestion integration tests (PostgreSQL via Testcontainers)
         run: dotnet test src/api.integration.tests/DmarcAnalyzer.Api.IntegrationTests.csproj --nologo
+
+      # The same suite on the oldest supported major (PostgresCompatibility in src/api/Data).
+      # The run above tests what ships; this one tests the floor documented for
+      # bring-your-own databases, which nothing exercised until a migration had already
+      # crossed it. Keep the tag in step with PostgresCompatibility.MinimumServerVersion.
+      - name: Ingestion integration tests on the minimum PostgreSQL
+        env:
+          POSTGRES_TEST_IMAGE: postgres:15-alpine
+        run: dotnet test src/api.integration.tests/DmarcAnalyzer.Api.IntegrationTests.csproj --nologo --no-build
 
       - name: Set up Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0

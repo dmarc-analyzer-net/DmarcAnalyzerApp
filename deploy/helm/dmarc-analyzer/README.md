@@ -39,7 +39,7 @@ key in your shell history. See [Production](#production) before relying on it.
 | | |
 |---|---|
 | `mode` | `combined` (default) runs the console and ingestion in one pod. `split` runs them as two Deployments. |
-| `postgres.enabled` | `true` (default) bundles PostgreSQL. `false` uses `externalDatabase`. |
+| `postgres.enabled` | `true` (default) bundles PostgreSQL. `false` uses `externalDatabase`, which must be PostgreSQL 15 or newer. |
 
 These are the same two axes the Compose files expose, so a deployment can move
 between Compose and Kubernetes without relearning its configuration.

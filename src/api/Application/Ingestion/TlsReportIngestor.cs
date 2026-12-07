@@ -92,7 +92,7 @@ public sealed class TlsReportIngestor(
         foreach (var policy in parsed.Policies)
         {
             var policyEntityId = Guid.NewGuid();
-            await db.Database.ExecuteSqlInterpolatedAsync($@"
+            await db.Database.ExecuteSqlAsync($@"
                 INSERT INTO smtp_tls_report_policy
                     (""Id"", ""SmtpTlsReportId"", ""DomainId"", ""PolicyType"", ""PolicyDomain"", ""PolicyString"", ""MxHostPatterns"", ""SuccessfulSessionCount"", ""FailureSessionCount"", ""ReportRangeBeginUtc"", ""ReportRangeEndUtc"")
                 VALUES
@@ -101,7 +101,7 @@ public sealed class TlsReportIngestor(
 
             foreach (var detail in policy.FailureDetails)
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($@"
+                await db.Database.ExecuteSqlAsync($@"
                     INSERT INTO smtp_tls_failure_detail
                         (""Id"", ""SmtpTlsReportPolicyId"", ""ResultType"", ""FailureCategory"", ""SendingMtaIp"", ""ReceivingMxHostname"", ""ReceivingMxHelo"", ""ReceivingIp"", ""FailedSessionCount"", ""AdditionalInformation"", ""FailureReasonCode"")
                     VALUES
@@ -122,7 +122,7 @@ public sealed class TlsReportIngestor(
         TlsRptParseResult parsed, long totalSuccessful, long totalFailed, CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        var rows = await db.Database.ExecuteSqlInterpolatedAsync($@"
+        var rows = await db.Database.ExecuteSqlAsync($@"
             INSERT INTO smtp_tls_report
                 (""Id"", ""ReportSourceId"", ""OrganizationName"", ""ReportId"", ""ContactInfo"", ""RangeBeginUtc"", ""RangeEndUtc"", ""PolicyCount"", ""TotalSuccessfulSessionCount"", ""TotalFailureSessionCount"", ""IngestedAtUtc"")
             VALUES
@@ -140,7 +140,7 @@ public sealed class TlsReportIngestor(
         var policyDomains = Truncate(
             string.Join(",", parsed.Policies.Select(p => p.PolicyDomain).Distinct(StringComparer.Ordinal)), 2000);
 
-        await db.Database.ExecuteSqlInterpolatedAsync($@"
+        await db.Database.ExecuteSqlAsync($@"
             INSERT INTO tls_report_ingest
                 (""Id"", ""ClientId"", ""ReportSourceId"", ""OrganizationName"", ""ReportId"", ""ReportRangeBeginUtc"", ""ReportRangeEndUtc"", ""PolicyDomains"", ""PolicyCount"", ""TotalSuccessfulSessionCount"", ""TotalFailureSessionCount"", ""ContactInfo"", ""IngestedAtUtc"")
             VALUES

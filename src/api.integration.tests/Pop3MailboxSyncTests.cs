@@ -9,6 +9,7 @@ using DmarcAnalyzer.Api.Data.Entities;
 using DmarcAnalyzer.Api.Workers;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
