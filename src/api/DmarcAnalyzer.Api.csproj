@@ -21,7 +21,7 @@
     <PackageReference Include="Carter" Version="11.0.0" />
     <PackageReference Include="DnsClient" Version="1.8.0" />
     <PackageReference Include="DmarcRua" Version="2.1.1" />
-    <PackageReference Include="MailKit" Version="5.1.1" />
+    <PackageReference Include="MailKit" Version="5.2.0" />
     <!-- Transitive pin: Microsoft.IdentityModel.Tokens (via the OpenIdConnect
          handler) still asks for an affected Bcl.Cryptography build, flagged by
          GHSA-jhxf-6qff-p2jg. Drop this once IdentityModel references a fixed one. -->
