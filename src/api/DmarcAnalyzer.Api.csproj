@@ -16,12 +16,12 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.RDS" Version="4.1.100.1" />
-    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100.3" />
     <PackageReference Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
     <PackageReference Include="Carter" Version="11.0.0" />
     <PackageReference Include="DnsClient" Version="1.8.0" />
     <PackageReference Include="DmarcRua" Version="2.1.1" />
-    <PackageReference Include="MailKit" Version="5.2.0" />
+    <PackageReference Include="MailKit" Version="5.2.1" />
     <!-- Transitive pin: Microsoft.IdentityModel.Tokens (via the OpenIdConnect
          handler) still asks for an affected Bcl.Cryptography build, flagged by
          GHSA-jhxf-6qff-p2jg. Drop this once IdentityModel references a fixed one. -->
@@ -45,7 +45,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
-    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="SharpCompress" Version="0.51.0" />
   </ItemGroup>
 
 </Project>
