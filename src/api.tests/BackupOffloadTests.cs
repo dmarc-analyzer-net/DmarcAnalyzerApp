@@ -263,10 +263,15 @@ public sealed class BackupOffloadTests
         await db.SaveChangesAsync();
 
         var storage = new FakeStorage();
+        var before = DateTime.UtcNow;
         var result = await Service(db, storage).RunAsync(default);
 
         Assert.Equal(1, result.HistoryObjects["audit_event"]);
-        Assert.Contains(storage.Puts, k => k.StartsWith("dmarc/history/audit_event/2026/", StringComparison.Ordinal));
+        // The object key is dated by when the batch ships, not by the rows in it, so the
+        // year segment is the run's year. Bracket the run rather than hard-coding one.
+        var years = new[] { before.Year, DateTime.UtcNow.Year };
+        Assert.Contains(storage.Puts, k => years.Any(y =>
+            k.StartsWith($"dmarc/history/audit_event/{y}/", StringComparison.Ordinal)));
 
         var state = await db.BackupStreamStates.SingleAsync(x => x.Stream == "audit_event");
         Assert.Equal(new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc), state.WatermarkUtc);
